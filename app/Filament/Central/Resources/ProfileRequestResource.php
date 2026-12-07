@@ -145,6 +145,7 @@ class ProfileRequestResource extends Resource
                         RequestType::CHANGE => 'info',
                         RequestType::CLAIM => 'primary',
                         RequestType::OTHER => 'gray',
+                        RequestType::LISTING => 'success',
                     })
                     ->formatStateUsing(fn (RequestType $state): string => $state->label()),
                 TextColumn::make('source')

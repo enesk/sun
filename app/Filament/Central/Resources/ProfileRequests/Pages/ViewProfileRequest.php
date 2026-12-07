@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\ProfileRequests\Actions\ApplyChanges;
 use App\ProfileRequests\Actions\ApproveClaim;
+use App\ProfileRequests\Actions\ApproveListing;
 use App\ProfileRequests\Actions\AssignCompany;
 use App\ProfileRequests\Actions\RejectRequest;
 use App\ProfileRequests\Actions\RevertChanges;
@@ -143,9 +144,11 @@ class ViewProfileRequest extends ViewRecord
     private function applyAction(): Action
     {
         return Action::make('uebernehmen')
-            ->label(fn (): string => $this->profileRequest()->type === RequestType::CLAIM
-                ? __('Übernahme freigeben')
-                : __('Übernehmen'))
+            ->label(fn (): string => match ($this->profileRequest()->type) {
+                RequestType::CLAIM => __('Übernahme freigeben'),
+                RequestType::LISTING => __('Freischalten'),
+                default => __('Übernehmen'),
+            })
             ->icon('heroicon-m-check')
             ->color('success')
             ->keyBindings(['mod+enter'])
@@ -157,7 +160,7 @@ class ViewProfileRequest extends ViewRecord
             // derselben Seite, und das Abnahmekriterium sind drei Klicks von
             // der Liste bis zur Uebernahme. Rueckfragen gibt es dort, wo
             // sich etwas nicht zurueckdrehen laesst — bei der Loeschung.
-            ->action(function (ApplyChanges $applyChanges, ApproveClaim $approveClaim): void {
+            ->action(function (ApplyChanges $applyChanges, ApproveClaim $approveClaim, ApproveListing $approveListing): void {
                 $request = $this->profileRequest();
 
                 // Eine Uebernahme hat keine Diff-Zeilen: sie setzt den
@@ -166,9 +169,13 @@ class ViewProfileRequest extends ViewRecord
                 // Der Weg ist derselbe wie bei der Automatik (#6):
                 // Betrieb an das Konto des Antragstellers, Rolle
                 // `company_owner`, Freigabemail — nur mit Enes als Pruefer.
-                $result = $request->type === RequestType::CLAIM
-                    ? $this->approveClaim($request, $applyChanges, $approveClaim)
-                    : $applyChanges($request, $this->actor());
+                // Ein Neueintrag hat ebenfalls keinen Diff: er schaltet die
+                // Firma im Portal öffentlich (Enes, 07.12.2026).
+                $result = match ($request->type) {
+                    RequestType::CLAIM => $this->approveClaim($request, $applyChanges, $approveClaim),
+                    RequestType::LISTING => $approveListing($request, $this->actor()),
+                    default => $applyChanges($request, $this->actor()),
+                };
 
                 $this->notifyResult($result);
                 $this->refreshRequest();
@@ -552,6 +559,7 @@ class ViewProfileRequest extends ViewRecord
             'aenderung' => $query->whereIn('status', $offen)->where('type', RequestType::CHANGE->value),
             'loeschung' => $query->whereIn('status', $offen)->where('type', RequestType::DELETE->value),
             'uebernahme' => $query->whereIn('status', $offen)->where('type', RequestType::CLAIM->value),
+            'neueintrag' => $query->whereIn('status', $offen)->where('type', RequestType::LISTING->value),
             'sonstiges' => $query->whereIn('status', $offen)->where('type', RequestType::OTHER->value),
             'offen' => $query->whereIn('status', $offen),
             'bestaetigt' => $query->where('status', RequestStatus::VERIFIED->value),

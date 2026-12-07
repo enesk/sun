@@ -9,6 +9,7 @@ use App\Constants\TenancyPermissionConstants;
 use App\Models\Portal\Category;
 use App\Models\Portal\City;
 use App\Models\Portal\Company;
+use App\ProfileRequests\Actions\RecordCompanyListing;
 use App\Services\NewCompanyNotifier;
 use App\Services\TenantPermissionService;
 use App\Turnstile\Concerns\InteractsWithTurnstile;
@@ -370,6 +371,10 @@ class CompanyRegistrationWizard extends Component
         }
 
         app(NewCompanyNotifier::class)->notify($this->createdCompany, Auth::user());
+
+        // Als Vorgang „Neueintrag" in die zentrale Inbox, dort freischalten
+        // oder ablehnen (Wunsch von Enes, 07.12.2026).
+        app(RecordCompanyListing::class)($this->createdCompany, Auth::user());
 
         // Erst jetzt zaehlen: ein Tippfehler in der Validierung soll keinen
         // Versuch kosten.

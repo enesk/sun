@@ -21,6 +21,7 @@ enum RequestSource: string
     case FORM = 'form';
     case EMAIL = 'email';
     case CLAIM_FLOW = 'claim_flow';
+    case SIGNUP = 'signup';
 
     public function label(): string
     {
@@ -28,6 +29,7 @@ enum RequestSource: string
             self::FORM => __('Formular'),
             self::EMAIL => __('E-Mail'),
             self::CLAIM_FLOW => __('Übernahme-Dialog'),
+            self::SIGNUP => __('Eintragung'),
         };
     }
 

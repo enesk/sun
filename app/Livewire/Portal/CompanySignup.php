@@ -11,6 +11,7 @@ use App\AntiSpam\Support\RequestOrigin;
 use App\Constants\TenancyPermissionConstants;
 use App\Models\Portal\City;
 use App\Models\Portal\Company;
+use App\ProfileRequests\Actions\RecordCompanyListing;
 use App\Services\NewCompanyNotifier;
 use App\Services\TenantPermissionService;
 use App\Services\UserService;
@@ -289,6 +290,10 @@ class CompanySignup extends Component
         }
 
         app(NewCompanyNotifier::class)->notify($company, Auth::user());
+
+        // Als Vorgang „Neueintrag" in die zentrale Inbox, dort freischalten
+        // oder ablehnen (Wunsch von Enes, 07.12.2026).
+        app(RecordCompanyListing::class)($company, Auth::user());
 
         // Erst jetzt zaehlen: ein Tippfehler in der Validierung soll keinen
         // Versuch kosten.

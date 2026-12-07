@@ -52,6 +52,7 @@ class ListProfileRequests extends ListRecords
             'aenderung' => RequestType::CHANGE,
             'loeschung' => RequestType::DELETE,
             'uebernahme' => RequestType::CLAIM,
+            'neueintrag' => RequestType::LISTING,
             'sonstiges' => RequestType::OTHER,
         ] as $schluessel => $typ) {
             $reiter[$schluessel] = Tab::make($typ->label())
