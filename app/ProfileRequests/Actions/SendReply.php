@@ -121,6 +121,10 @@ class SendReply
         $text = trim($text);
         $hinweis = $this->uebernahmeHinweis($request);
 
+        if ($hinweis === '') {
+            return $text;
+        }
+
         return $text === '' ? $hinweis : $text."\n\n".$hinweis;
     }
 
@@ -148,6 +152,12 @@ class SendReply
      */
     private function uebernahmeHinweis(ProfileRequest $request): string
     {
+        // Ein Neueintrag gehört dem Absender schon — ein Hinweis aufs
+        // Übernehmen wäre dort falsch.
+        if ($request->type === RequestType::LISTING) {
+            return '';
+        }
+
         $tenant = $request->tenant_id === null
             ? null
             : $this->resolver->tenant((int) $request->tenant_id);

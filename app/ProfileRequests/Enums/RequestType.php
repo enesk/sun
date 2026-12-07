@@ -24,6 +24,13 @@ enum RequestType: string
     case CLAIM = 'claim';
     case OTHER = 'other';
 
+    /**
+     * Selbsteintragung einer neuen Firma (/eintragen, Wizard). Wartet im
+     * Panel auf „Freischalten" oder „Ablehnen" — Wunsch von Enes,
+     * 07.12.2026.
+     */
+    case LISTING = 'listing';
+
     public function label(): string
     {
         return match ($this) {
@@ -31,6 +38,7 @@ enum RequestType: string
             self::DELETE => __('Löschung'),
             self::CLAIM => __('Übernahme'),
             self::OTHER => __('Sonstiges'),
+            self::LISTING => __('Neueintrag'),
         };
     }
 
@@ -46,11 +54,12 @@ enum RequestType: string
      * Darf dieser Typ nach erfolgreicher Verifikation ohne Enes erledigt
      * werden? CHANGE nur fuer Whitelist-Felder (config
      * profile-requests.auto_apply_fields), DELETE nur nach Karenzfrist,
-     * CLAIM sofort. OTHER niemals.
+     * CLAIM sofort. OTHER und LISTING niemals — ein neuer Eintrag geht nur
+     * mit Enes' Freigabe online.
      */
     public function supportsAutoApply(): bool
     {
-        return $this !== self::OTHER;
+        return ! in_array($this, [self::OTHER, self::LISTING], true);
     }
 
     /**

@@ -166,8 +166,9 @@ class ClassifyRequest implements ShouldBeUnique, ShouldQueue
             // Eine Uebernahme bleibt eine Uebernahme. `external_ref` zeigt
             // bei ihr auf `claim_requests.id`, und ApproveClaim findet den
             // Antrag nur ueber `type === CLAIM` — deutet die KI den Vorgang
-            // um, ist die Bruecke zum Altantrag gerissen.
-            if ($request->type === RequestType::CLAIM) {
+            // um, ist die Bruecke zum Altantrag gerissen. Dasselbe gilt fuer
+            // einen Neueintrag: „Freischalten" gibt es nur bei LISTING.
+            if (in_array($request->type, [RequestType::CLAIM, RequestType::LISTING], true)) {
                 unset($attributes['type']);
             }
         }
