@@ -15,6 +15,7 @@ use App\ProfileRequests\Actions\AssignCompany;
 use App\ProfileRequests\Actions\RejectRequest;
 use App\ProfileRequests\Actions\RevertChanges;
 use App\ProfileRequests\Actions\SendReply;
+use App\ProfileRequests\Ai\ReplyComposer;
 use App\ProfileRequests\Enums\RequestStatus;
 use App\ProfileRequests\Enums\RequestType;
 use App\ProfileRequests\Enums\VerificationMethod;
@@ -29,6 +30,8 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
@@ -389,6 +392,38 @@ class ViewProfileRequest extends ViewRecord
                     ->helperText(__('Die Marke [REQ-…] bleibt stehen — nur damit landet die Antwort wieder in diesem Vorgang.'))
                     ->required()
                     ->maxLength(200),
+                // Stichpunkte → Mailtext (Wunsch von Enes, 07.12.2026). Nur
+                // Eingabe für die KI: das Feld wird nicht mitgeschickt und
+                // nicht gespeichert, verschickt wird weiter nur „Nachricht".
+                Textarea::make('stichpunkte')
+                    ->label(__('Stichpunkte für die KI'))
+                    ->placeholder(__('z. B. Öffnungszeiten sind geändert, Logo fehlt noch, bitte als JPG schicken'))
+                    ->helperText(__('Ein paar Zeilen, was die Antwort sagen soll. „Text erzeugen" ersetzt die Nachricht unten — prüfen, dann senden.'))
+                    ->rows(3)
+                    ->maxLength(ReplyComposer::MAX_NOTES)
+                    ->dehydrated(false)
+                    ->hintAction(
+                        Action::make('text_erzeugen')
+                            ->label(__('Text erzeugen'))
+                            ->icon('heroicon-m-sparkles')
+                            ->action(function (Get $get, Set $set, ReplyComposer $composer, SendReply $sendReply): void {
+                                $request = $this->profileRequest();
+                                $result = $composer->compose($request, (string) $get('stichpunkte'));
+
+                                if (! $result['ok']) {
+                                    Notification::make()->title($result['message'])->warning()->send();
+
+                                    return;
+                                }
+
+                                $set('nachricht', $sendReply->withHint($request, $result['text']));
+
+                                Notification::make()
+                                    ->title(__('Text erzeugt — bitte prüfen, bevor du sendest.'))
+                                    ->success()
+                                    ->send();
+                            }),
+                    ),
                 Textarea::make('nachricht')
                     ->label(__('Nachricht'))
                     ->helperText(__('Entwurf der KI, frei bearbeitbar. Verschickt wird nur, was hier steht.'))

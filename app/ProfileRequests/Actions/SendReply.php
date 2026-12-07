@@ -103,13 +103,25 @@ class SendReply
      */
     public function draft(ProfileRequest $request): array
     {
-        $entwurf = trim((string) ($request->ai_reply_draft ?? ''));
-        $hinweis = $this->uebernahmeHinweis($request);
-
         return [
             'betreff' => RequestReplyMail::betreffMitMarke($request, 'Ihre Anfrage zu Ihrem Eintrag'),
-            'nachricht' => $entwurf === '' ? $hinweis : $entwurf."\n\n".$hinweis,
+            'nachricht' => $this->withHint($request, (string) ($request->ai_reply_draft ?? '')),
         ];
+    }
+
+    /**
+     * Text plus Übernahme-Hinweis darunter. Eine Stelle für beide Wege, auf
+     * denen ein Antworttext entsteht: den Entwurf aus der Klassifikation
+     * ({@see self::draft()}) und den Text aus Enes' Stichpunkten
+     * ({@see \App\ProfileRequests\Ai\ReplyComposer}) — sonst fehlte der
+     * Baustein genau dann, wenn Enes neu formulieren lässt.
+     */
+    public function withHint(ProfileRequest $request, string $text): string
+    {
+        $text = trim($text);
+        $hinweis = $this->uebernahmeHinweis($request);
+
+        return $text === '' ? $hinweis : $text."\n\n".$hinweis;
     }
 
     /**
