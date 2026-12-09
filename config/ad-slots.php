@@ -281,6 +281,23 @@ return [
      * Einzelne Anker nehmen sich mit `'eager' => true` aus; fehlt das Flag,
      * gilt lazy.
      */
+    /*
+     * Werbung aus im Theme sun-v2 fuer diese Portale (Vorgabe von Enes,
+     * 09.12.2026). Greift nur, solange das Portal mit sun-v2 laeuft
+     * (App\Ads\Support\SunV2AdBlock); im Theme `default` gilt die Liste
+     * nicht. Domain ohne `www.`, wie in `tenants.domain`.
+     */
+    'sun_v2_disabled_domains' => [
+        'fliesenleger.io',
+        'kfzwerkstatt.io',
+        'elektrikerportal.com',
+        'fahrschulefinder.de',
+        'malerfinder.de',
+        'mjet.net',
+        'metallbauer.io',
+        'tierarztportal.com',
+    ],
+
     'lazy_load' => [
         'enabled' => true,
         'root_margin_mobile_px' => 200,

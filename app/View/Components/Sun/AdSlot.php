@@ -15,6 +15,7 @@ use App\Ads\Support\AdEditorMode;
 use App\Ads\Support\AdHeadRegistry;
 use App\Ads\Support\AdImpressionRecorder;
 use App\Ads\Support\AdSlotCatalog;
+use App\Ads\Support\SunV2AdBlock;
 use App\Enums\PremiumFeature;
 use App\Models\Portal\Company;
 use App\Services\Premium\CompanyEntitlementService;
@@ -158,9 +159,10 @@ class AdSlot extends Component
      */
     public function shouldRender(): bool
     {
-        // Vorschau-Modus (#4): auch kein Anker-Kommentar. Der Editor-Modus
+        // Vorschau-Modus (#4) und Werbesperre fuer einzelne sun-v2-Portale
+        // (Enes, 09.12.2026): auch kein Anker-Kommentar. Der Editor-Modus
         // bleibt unberuehrt.
-        return ! preview_active() || $this->editorMode;
+        return ! (preview_active() || SunV2AdBlock::active()) || $this->editorMode;
     }
 
     public function render(): View
