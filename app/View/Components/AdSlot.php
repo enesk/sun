@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\View\Components;
 
 use App\Ads\Support\AdConsent;
+use App\Ads\Support\SunV2AdBlock;
 use App\Models\Portal\AdSlot as AdSlotModel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -104,6 +105,12 @@ class AdSlot extends Component
         // Vorschau-Modus (#4): gilt wie die Request-Sperre fuer beide
         // Generationen, Auto Ads und Sticky — unabhaengig von ads_enabled.
         if (preview_active()) {
+            return true;
+        }
+
+        // Werbung aus im Theme sun-v2 fuer die Portale aus
+        // `ad-slots.sun_v2_disabled_domains` (Enes, 09.12.2026).
+        if (SunV2AdBlock::active()) {
             return true;
         }
 
