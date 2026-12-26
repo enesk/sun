@@ -486,13 +486,13 @@ class ProfileRequest extends Model
         );
     }
 
-    public function reject(string $reason, ?User $rejectedBy = null): bool
+    public function reject(?string $reason = null, ?User $rejectedBy = null): bool
     {
         return $this->transitionTo(
             RequestStatus::REJECTED,
             RequestEventType::REJECTED,
             [],
-            ['reason' => $reason],
+            $reason === null ? [] : ['reason' => $reason],
             $rejectedBy === null ? RequestEvent::ACTOR_SYSTEM : RequestEvent::ACTOR_USER,
             $rejectedBy?->getKey() === null ? null : (int) $rejectedBy->getKey(),
             function (self $request) use ($reason): void {

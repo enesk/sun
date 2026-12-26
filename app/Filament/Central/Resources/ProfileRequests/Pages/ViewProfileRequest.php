@@ -267,14 +267,13 @@ class ViewProfileRequest extends ViewRecord
             ->visible(fn (): bool => $this->profileRequest()->isOpen())
             ->schema([
                 Textarea::make('reason')
-                    ->label(__('Grund'))
-                    ->helperText(__('Steht im Protokoll und auf der Status-Seite des Anfragenden.'))
+                    ->label(__('Grund (freiwillig)'))
+                    ->helperText(__('Kann leer bleiben. Ein Grund steht im Protokoll und auf der Status-Seite des Anfragenden. Es geht keine Mail raus.'))
                     ->rows(4)
-                    ->required()
                     ->maxLength(2000),
             ])
             ->action(function (array $data, RejectRequest $reject): void {
-                $result = $reject($this->profileRequest(), (string) $data['reason'], $this->actor());
+                $result = $reject($this->profileRequest(), $data['reason'] ?? null, $this->actor());
 
                 $this->notifyResult($result);
                 $this->refreshRequest();
