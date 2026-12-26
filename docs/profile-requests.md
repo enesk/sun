@@ -630,12 +630,15 @@ ohnehin unmoeglich. Stattdessen ist jeder Schritt idempotent.
   ein Schritt offen, bleibt der Vorgang offen; eine halbe Loeschung gilt
   nicht als erledigt.
 
-### 410 statt 404
+### Weiterleitung auf die Startseite (bis 26.12.2026: 410)
 
 `App\Http\Middleware\GoneUrls` haengt an den beiden Profilrouten in
 `routes/tenant.php` (vor `TrackCompanyPageView`, damit eine geloeschte Seite
-keinen Seitenaufruf zaehlt) und liefert `resources/views/errors/410.blade.php`
-mit `X-Robots-Tag: noindex`. Die Pfadliste kommt aus `gone_urls`, gecacht
+keinen Seitenaufruf zaehlt) und leitet seit dem 26.12.2026 mit **301** auf die
+Startseite des Portals um, mit `X-Robots-Tag: noindex`. Vorher kam
+`resources/views/errors/410.blade.php` mit Status 410. Dieselbe Weiterleitung
+gibt `CompanyController` fuer einen Betrieb aus, der nur weich geloescht ist
+und keinen Eintrag in `gone_urls` hat. Die Pfadliste kommt aus `gone_urls`, gecacht
 ueber `TenantCache::key('portal.gone_urls')` fuer eine Stunde — im Normalfall
 also ein Cache-Treffer und keine Abfrage.
 
