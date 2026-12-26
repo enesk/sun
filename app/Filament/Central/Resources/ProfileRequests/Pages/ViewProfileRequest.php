@@ -157,8 +157,14 @@ class ViewProfileRequest extends ViewRecord
             ->keyBindings(['mod+enter'])
             ->visible(fn (): bool => $this->profileRequest()->isOpen()
                 && $this->profileRequest()->type !== RequestType::DELETE)
-            ->disabled(fn (): bool => ! $this->hasCompany())
-            ->tooltip(fn (): ?string => $this->hasCompany() ? null : __('Erst einen Betrieb zuordnen.'))
+            // Auch bei einem gelöschten Betrieb gesperrt: es gibt kein
+            // Profil mehr, in das sich etwas schreiben ließe (REQ-422).
+            ->disabled(fn (): bool => ! $this->hasCompany() || $this->companyIsGone())
+            ->tooltip(fn (): ?string => match (true) {
+                ! $this->hasCompany() => __('Erst einen Betrieb zuordnen.'),
+                $this->companyIsGone() => __('Der Betrieb ist im Portal gelöscht — es gibt nichts mehr zu übernehmen.'),
+                default => null,
+            })
             // Ohne Rueckfrage: der Diff mit seinen Haken steht sichtbar auf
             // derselben Seite, und das Abnahmekriterium sind drei Klicks von
             // der Liste bis zur Uebernahme. Rueckfragen gibt es dort, wo
@@ -701,6 +707,7 @@ class ViewProfileRequest extends ViewRecord
             'company' => $company,
             'profile' => $this->profileSnapshot($company),
             'liveUrl' => $this->liveUrl($company),
+            'companyGone' => $this->companyIsGone(),
             'candidates' => $request->company_id === null ? $this->candidates($request) : [],
             'events' => $request->events()->get(),
             'documents' => $request->attachments()
@@ -776,6 +783,7 @@ class ViewProfileRequest extends ViewRecord
             'zustand' => $company->trashed()
                 ? 'gelöscht'
                 : ($company->is_active ? 'aktiv' : 'inaktiv'),
+            'geloescht_am' => $company->trashed() ? $company->deleted_at?->format('d.m.Y') : null,
             'logo' => $company->logo_thumb_url ?? $company->logo_url,
         ]);
     }
@@ -836,6 +844,16 @@ class ViewProfileRequest extends ViewRecord
         $request = $this->profileRequest();
 
         return $request->tenant_id !== null && $request->company_id !== null;
+    }
+
+    /**
+     * Ein Betrieb ist zugeordnet, liegt im Portal aber nicht mehr vor —
+     * gelöscht oder ganz entfernt. `company()` merkt sich das Ergebnis je
+     * Anfrage, die Prüfung kostet also keine zweite Abfrage.
+     */
+    private function companyIsGone(): bool
+    {
+        return $this->hasCompany() && $this->profileRequest()->company() === null;
     }
 
     private function actor(): ?User
