@@ -231,7 +231,7 @@
         <div class="space-y-6">
             <x-filament::section>
                 <x-slot name="heading">Profil im Portal</x-slot>
-                <x-slot name="description">Der aktuelle Stand, nur zum Lesen.</x-slot>
+                <x-slot name="description">Der aktuelle Stand. Ändern über „Betrieb bearbeiten“ oben.</x-slot>
 
                 @if ($profile === null)
                     <p class="text-sm text-gray-500 dark:text-gray-400">
