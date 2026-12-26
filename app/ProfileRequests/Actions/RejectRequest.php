@@ -14,9 +14,9 @@ use Illuminate\Support\Str;
  * Anfrage ablehnen (SUN-RQ #7).
  *
  * Schreibt nichts im Portal — eine Ablehnung ist eine Entscheidung ueber den
- * Vorgang, nicht ueber das Profil. Der Grund ist Pflicht: er steht im
- * Protokoll, erscheint auf der Status-Seite (#10) und ist die Vorlage fuer
- * die Antwort an den Betrieb.
+ * Vorgang, nicht ueber das Profil. Der Grund ist freiwillig (Enes,
+ * 26.12.2026): ist einer angegeben, steht er im Protokoll und auf der
+ * Status-Seite (#10); ohne Grund zeigt die Status-Seite ihren Standardsatz.
  *
  * Eine Mail geht hier **nicht** raus. Die Absage formuliert Enes mit
  * „Antwort senden" ({@see SendReply}) — eine automatische Absage auf eine
@@ -30,13 +30,10 @@ class RejectRequest
     /**
      * @return array{ok: bool, message: string}
      */
-    public function __invoke(ProfileRequest $request, string $reason, ?User $actor = null): array
+    public function __invoke(ProfileRequest $request, ?string $reason = null, ?User $actor = null): array
     {
-        $reason = Str::limit(trim($reason), self::MAX_REASON, '');
-
-        if ($reason === '') {
-            return ['ok' => false, 'message' => 'Ohne Grund wird nicht abgelehnt.'];
-        }
+        $reason = Str::limit(trim((string) $reason), self::MAX_REASON, '');
+        $reason = $reason === '' ? null : $reason;
 
         if (! $request->isOpen()) {
             return ['ok' => false, 'message' => 'Dieser Vorgang ist bereits abgeschlossen.'];
