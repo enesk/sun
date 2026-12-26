@@ -147,23 +147,48 @@
             </x-filament::section>
 
             @if (! empty($candidates))
+                @php
+                    $zuordnenErlaubt = $profileRequest->isOpen();
+                @endphp
+
                 <x-filament::section>
                     <x-slot name="heading">Vorschläge für die Zuordnung</x-slot>
-                    <x-slot name="description">Gefunden über Adresse, Rufnummer und Name. Zuordnen über die Aktion oben.</x-slot>
+                    <x-slot name="description">
+                        {{ $zuordnenErlaubt
+                            ? 'Gefunden über Adresse, Rufnummer und Name. Ein Klick auf „Diesen zuordnen“ übernimmt Portal und Betrieb.'
+                            : 'Gefunden über Adresse, Rufnummer und Name.' }}
+                    </x-slot>
 
                     <ul class="divide-y divide-gray-200 text-sm dark:divide-white/10">
                         @foreach ($candidates as $candidate)
-                            <li class="flex items-start justify-between gap-4 py-2">
-                                <div>
-                                    <div class="font-medium text-gray-900 dark:text-white">{{ $candidate['name'] }} <span class="font-mono text-xs text-gray-400">#{{ $candidate['id'] }}</span></div>
+                            <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                                <div class="min-w-0 space-y-1">
+                                    <div class="font-medium text-gray-900 dark:text-white">
+                                        {{ $candidate['name'] }} <span class="font-mono text-xs text-gray-400">#{{ $candidate['id'] }}</span>
+                                        @if ($candidate['claimed'] ?? false)
+                                            <x-filament::badge color="warning" size="sm" class="ms-1 inline-flex">bereits übernommen</x-filament::badge>
+                                        @endif
+                                    </div>
                                     <div class="text-xs text-gray-500 dark:text-gray-400">
-                                        {{ trim($candidate['address'].' · '.$candidate['city'], ' ·') }}
+                                        {{ trim($candidate['address'].' · '.$candidate['city'], ' ·') ?: '— keine Anschrift —' }}
                                         @if ($candidate['email']) · {{ $candidate['email'] }} @endif
                                     </div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <x-filament::badge color="gray">
+                                            {{ number_format($candidate['score'] * 100, 0, ',', '.') }} % · {{ implode(', ', $candidate['matched_on']) }}
+                                        </x-filament::badge>
+                                        @if ($candidate['profile_url'])
+                                            <x-filament::link :href="$candidate['profile_url']" target="_blank" rel="noopener" size="sm" icon="heroicon-m-arrow-top-right-on-square">
+                                                Profil im Portal
+                                            </x-filament::link>
+                                        @endif
+                                    </div>
                                 </div>
-                                <x-filament::badge color="gray">
-                                    {{ number_format($candidate['score'] * 100, 0, ',', '.') }} % · {{ implode(', ', $candidate['matched_on']) }}
-                                </x-filament::badge>
+                                @if ($zuordnenErlaubt)
+                                    <div class="shrink-0">
+                                        {{ ($this->assignCandidateAction)(['tenant' => $candidate['tenant_id'], 'company' => $candidate['id']]) }}
+                                    </div>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
