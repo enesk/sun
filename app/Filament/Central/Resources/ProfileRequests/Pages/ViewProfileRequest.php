@@ -13,6 +13,7 @@ use App\ProfileRequests\Actions\ApplyChanges;
 use App\ProfileRequests\Actions\ApproveClaim;
 use App\ProfileRequests\Actions\ApproveListing;
 use App\ProfileRequests\Actions\AssignCompany;
+use App\ProfileRequests\Actions\EditCompany;
 use App\ProfileRequests\Actions\RejectRequest;
 use App\ProfileRequests\Actions\RevertChanges;
 use App\ProfileRequests\Actions\SendReply;
@@ -31,6 +32,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -118,6 +120,7 @@ class ViewProfileRequest extends ViewRecord
             $this->deleteProfileAction(),
             $this->rejectAction(),
             $this->assignAction(),
+            $this->editCompanyAction(),
             $this->requestVerificationAction(),
             $this->manualVerificationAction(),
             $this->replyAction(),
@@ -313,6 +316,82 @@ class ViewProfileRequest extends ViewRecord
                     filled($data['company_id'] ?? null) ? (int) $data['company_id'] : null,
                     $this->actor(),
                 );
+
+                $this->notifyResult($result);
+                $this->refreshRequest();
+            });
+    }
+
+    /**
+     * Den zugeordneten Betrieb direkt bearbeiten (Wunsch von Enes,
+     * 26.12.2026). Unabhängig vom Diff und vom Status des Vorgangs: das
+     * Formular zeigt den heutigen Stand aus dem Portal, gespeichert werden
+     * nur die geänderten Felder ({@see EditCompany}). Kein Statuswechsel,
+     * keine Mail — die Änderung steht mit Alt- und Neuwert im Protokoll.
+     */
+    private function editCompanyAction(): Action
+    {
+        return Action::make('betrieb_bearbeiten')
+            ->label(__('Betrieb bearbeiten'))
+            ->icon('heroicon-m-pencil-square')
+            ->color('gray')
+            ->modalWidth(Width::ThreeExtraLarge)
+            ->modalHeading(__('Betrieb bearbeiten'))
+            ->modalDescription(__('Der heutige Stand aus dem Portal. Gespeichert wird sofort im Profil; der Vorgang bleibt, wie er ist, und es geht keine Mail raus.'))
+            ->modalSubmitActionLabel(__('Im Profil speichern'))
+            ->visible(fn (): bool => $this->hasCompany()
+                && $this->profileRequest()->company() !== null)
+            ->fillForm(fn (EditCompany $edit): array => $edit->current($this->profileRequest()) ?? [])
+            ->schema([
+                TextInput::make('name')
+                    ->label(__('Firmenname'))
+                    ->required()
+                    ->maxLength(255),
+                Grid::make(4)->schema([
+                    TextInput::make('street')
+                        ->label(__('Straße'))
+                        ->maxLength(255)
+                        ->columnSpan(3),
+                    TextInput::make('house_no')
+                        ->label(__('Hausnummer'))
+                        ->maxLength(20),
+                    TextInput::make('zipcode')
+                        ->label(__('PLZ'))
+                        ->maxLength(10),
+                    TextInput::make('city')
+                        ->label(__('Ort'))
+                        ->helperText(__('Muss genau so im Portal vorhanden sein, sonst bleibt der Ort unverändert.'))
+                        ->maxLength(255)
+                        ->columnSpan(3),
+                ]),
+                Grid::make(2)->schema([
+                    TextInput::make('tel')
+                        ->label(__('Telefon'))
+                        ->maxLength(50),
+                    TextInput::make('email')
+                        ->label(__('E-Mail'))
+                        ->email()
+                        ->maxLength(255),
+                ]),
+                TextInput::make('website')
+                    ->label(__('Website'))
+                    ->maxLength(500),
+                Textarea::make('description')
+                    ->label(__('Beschreibung'))
+                    ->rows(8)
+                    ->maxLength(20000),
+                Grid::make(2)->schema([
+                    TextInput::make('social_facebook')->label('Facebook')->maxLength(255),
+                    TextInput::make('social_instagram')->label('Instagram')->maxLength(255),
+                    TextInput::make('social_linkedin')->label('LinkedIn')->maxLength(255),
+                    TextInput::make('social_youtube')->label('YouTube')->maxLength(255),
+                ]),
+                TextInput::make('video_url')
+                    ->label(__('Video-Adresse'))
+                    ->maxLength(500),
+            ])
+            ->action(function (array $data, EditCompany $edit): void {
+                $result = $edit($this->profileRequest(), $data, $this->actor());
 
                 $this->notifyResult($result);
                 $this->refreshRequest();
