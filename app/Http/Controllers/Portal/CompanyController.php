@@ -22,6 +22,7 @@ use App\View\Components\AdSlot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class CompanyController extends Controller
@@ -142,6 +143,10 @@ class CompanyController extends Controller
     {
         $company = Company::findByUrlSlug($companySlug);
 
+        if (! $company && $this->isDeletedCompany($companySlug)) {
+            return redirect('/', 301)->header('X-Robots-Tag', 'noindex');
+        }
+
         if (! $company || ! $company->is_active) {
             abort(404);
         }
@@ -159,9 +164,29 @@ class CompanyController extends Controller
         return $this->renderCompanyShow($company);
     }
 
+    /**
+     * Gehoert die Nummer im Slug zu einem geloeschten Betrieb? Dann geht der
+     * Besucher auf die Startseite statt auf eine Fehlerseite (Enes,
+     * 26.12.2026). Eine Nummer, die es nie gab, bleibt ein 404.
+     */
+    private function isDeletedCompany(string $companySlug): bool
+    {
+        $id = (int) Str::before($companySlug, '-');
+
+        if ($id <= 0) {
+            return false;
+        }
+
+        return Company::onlyTrashed()->whereKey($id)->exists();
+    }
+
     public function showWithCity(string $citySlug, string $companySlug): View|RedirectResponse
     {
         $company = Company::findByUrlSlug($companySlug);
+
+        if (! $company && $this->isDeletedCompany($companySlug)) {
+            return redirect('/', 301)->header('X-Robots-Tag', 'noindex');
+        }
 
         if (! $company || ! $company->is_active) {
             abort(404);

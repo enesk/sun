@@ -10,13 +10,13 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Antwortet mit **410 Gone** auf Profil-URLs, die die Loeschpipeline (#8)
- * eingetragen hat.
+ * Leitet Profil-URLs, die die Loeschpipeline (#8) eingetragen hat, dauerhaft
+ * (301) auf die Startseite des Portals um.
  *
- * Warum nicht einfach der 404 des Controllers: ein 404 heisst „nicht
- * gefunden" und laesst Google die URL monatelang weiter abfragen; 410 heisst
- * „dauerhaft weg" und fuehrt deutlich schneller zur Entfernung aus dem Index.
- * Fuer einen Loeschantrag nach Art. 17 ist genau das der Punkt.
+ * Bis zum 26.12.2026 kam hier **410 Gone**. Enes will, dass ein Besucher
+ * einer geloeschten Profil-URL auf der Startseite landet statt auf einer
+ * Fehlerseite. `X-Robots-Tag: noindex` bleibt an der Antwort, damit die alte
+ * URL weiter aus dem Index faellt.
  *
  * Haengt an den beiden Profilrouten in routes/tenant.php und laeuft damit
  * **nach** dem Tenancy-Initializer der Gruppe — die Pfadliste liegt in der
@@ -39,11 +39,6 @@ class GoneUrls
             return $next($request);
         }
 
-        // `noindex` zusaetzlich zum Status: Bing und einige Crawler lesen den
-        // Header auch bei 4xx, und ein widersprechendes Signal gibt es hier
-        // nicht mehr.
-        return response()
-            ->view('errors.410', [], 410)
-            ->header('X-Robots-Tag', 'noindex');
+        return redirect('/', 301)->header('X-Robots-Tag', 'noindex');
     }
 }
