@@ -17,6 +17,7 @@ use App\ProfileRequests\Models\ProfileRequest;
 use App\ProfileRequests\Models\RequestAttachment;
 use App\ProfileRequests\Models\RequestChange;
 use App\ProfileRequests\Models\RequestEvent;
+use App\ProfileRequests\Support\FieldRenderer;
 use App\ProfileRequests\Support\TenantCompanyResolver;
 use App\Services\Seo\StructuredDataService;
 use App\Support\Tenancy\TenantMailBranding;
@@ -128,7 +129,12 @@ class ApplyChanges
         if ($result['applied'] === [] && $result['images'] === 0) {
             $request->recordEvent(RequestEventType::NOTE, ['note' => 'Übernahme ohne Wirkung', 'skipped' => $result['skipped']]);
 
-            return ['skipped' => $result['skipped']] + $this->fail('Keine der angehakten Zeilen ließ sich schreiben.');
+            // Der Grund gehoert in die Meldung, nicht nur ins Protokoll:
+            // „liess sich nicht schreiben" allein sagt nicht, ob der Ort
+            // fehlt oder der Betrieb geloescht ist (REQ-406, REQ-422).
+            return ['skipped' => $result['skipped']] + $this->fail(
+                'Nichts übernommen: '.$this->reasons($result['skipped']),
+            );
         }
 
         $this->ensureVerified($request, $actor);
@@ -150,12 +156,36 @@ class ApplyChanges
             'skipped' => $result['skipped'],
             'images' => $result['images'],
             'message' => sprintf(
-                '%d Feld%s übernommen%s.',
+                '%d Feld%s übernommen%s.%s',
                 count($result['applied']),
                 count($result['applied']) === 1 ? '' : 'er',
                 $result['images'] > 0 ? sprintf(' und %d Bild%s', $result['images'], $result['images'] === 1 ? '' : 'er') : '',
+                $result['skipped'] === [] ? '' : ' Nicht übernommen: '.$this->reasons($result['skipped']),
             ),
         ];
+    }
+
+    /**
+     * Die Gruende der uebersprungenen Zeilen als ein Satz fuer die Meldung
+     * im Panel: „Stadt (Ort „X“ gibt es in diesem Portal nicht)".
+     *
+     * @param  array<string, string>  $skipped
+     */
+    private function reasons(array $skipped): string
+    {
+        if ($skipped === []) {
+            return 'keine der angehakten Zeilen ließ sich schreiben.';
+        }
+
+        $parts = [];
+
+        foreach ($skipped as $field => $reason) {
+            $parts[] = (string) $field === '*'
+                ? $reason
+                : FieldRenderer::label((string) $field).' ('.$reason.')';
+        }
+
+        return implode('; ', $parts).'.';
     }
 
     /**
@@ -294,7 +324,7 @@ class ApplyChanges
         $company = Company::find($request->company_id);
 
         if ($company === null) {
-            return ['applied' => [], 'skipped' => ['*' => 'Betrieb im Portal nicht gefunden'], 'images' => 0, 'company_name' => '', 'portal_path' => ''];
+            return ['applied' => [], 'skipped' => ['*' => 'Der Betrieb ist im Portal gelöscht oder nicht mehr vorhanden'], 'images' => 0, 'company_name' => '', 'portal_path' => ''];
         }
 
         $applied = [];

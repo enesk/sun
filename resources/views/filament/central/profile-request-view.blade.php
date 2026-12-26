@@ -21,6 +21,17 @@
         </x-filament::callout>
     @endif
 
+    @if ($companyGone)
+        <x-filament::callout
+            icon="heroicon-m-exclamation-triangle"
+            color="danger"
+            :heading="filled($profile['geloescht_am'] ?? null)
+                ? 'Der Betrieb wurde am '.$profile['geloescht_am'].' gelöscht.'
+                : 'Der Betrieb liegt nicht mehr im Portal.'"
+            description="„Übernehmen“ ist gesperrt, weil es kein Profil mehr gibt. Der Vorgang lässt sich noch ablehnen oder beantworten."
+        />
+    @endif
+
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 
         {{-- ─────────────────────────── links: die Anfrage ─────────────── --}}
