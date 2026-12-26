@@ -319,6 +319,42 @@ class ViewProfileRequest extends ViewRecord
             });
     }
 
+    /**
+     * Ein Klick je Vorschlag unter „Vorschläge für die Zuordnung“ — derselbe
+     * Weg wie „Betrieb zuordnen“, nur ohne erneute Suche. Portal und Betrieb
+     * kommen als Argumente aus dem Blade; geprüft wird beides in
+     * {@see AssignCompany}, die Protokollzeile schreibt sie ebenfalls.
+     */
+    public function assignCandidateAction(): Action
+    {
+        return Action::make('assignCandidate')
+            ->label(__('Diesen zuordnen'))
+            ->icon('heroicon-m-link')
+            ->size('sm')
+            ->visible(fn (): bool => $this->profileRequest()->isOpen())
+            ->action(function (array $arguments, AssignCompany $assign) {
+                $tenantId = (int) ($arguments['tenant'] ?? 0);
+                $companyId = (int) ($arguments['company'] ?? 0);
+
+                if ($tenantId <= 0 || $companyId <= 0) {
+                    return null;
+                }
+
+                $result = $assign($this->profileRequest(), $tenantId, $companyId, $this->actor());
+
+                $this->notifyResult($result);
+                $this->refreshRequest();
+
+                $record = $this->profileRequest();
+
+                return redirect(self::getUrl(
+                    filled($this->tab)
+                        ? ['record' => $record, 'tab' => $this->tab]
+                        : ['record' => $record],
+                ));
+            });
+    }
+
     private function requestVerificationAction(): Action
     {
         return Action::make('verifikation_anfordern')
@@ -586,7 +622,7 @@ class ViewProfileRequest extends ViewRecord
             'company' => $company,
             'profile' => $this->profileSnapshot($company),
             'liveUrl' => $this->liveUrl($company),
-            'candidates' => $request->company_id === null ? app(AssignCompany::class)->candidates($request) : [],
+            'candidates' => $request->company_id === null ? $this->candidates($request) : [],
             'events' => $request->events()->get(),
             'documents' => $request->attachments()
                 ->where('is_raw_mail', false)
@@ -594,6 +630,46 @@ class ViewProfileRequest extends ViewRecord
                 ->reject(fn ($attachment): bool => $attachment->isImage())
                 ->values(),
         ];
+    }
+
+    /**
+     * Die KI-Vorschläge, ergänzt um Portal und Profil-Link.
+     *
+     * Der Link wird wie {@see liveUrl()} aus dem Pfad im Tenant-Kontext und
+     * der Domain des Portals gebaut, nicht über `route()`. Trägt ein
+     * Vorschlag ein eigenes Portal, gilt dieses, sonst das des Vorgangs.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function candidates(ProfileRequest $request): array
+    {
+        $resolver = app(TenantCompanyResolver::class);
+
+        $candidates = array_map(function (array $candidate) use ($request): array {
+            $candidate['tenant_id'] = (int) ($candidate['tenant_id'] ?? $request->tenant_id);
+
+            return $candidate;
+        }, app(AssignCompany::class)->candidates($request));
+
+        $paths = [];
+
+        foreach (collect($candidates)->groupBy('tenant_id') as $tenantId => $group) {
+            $paths[(int) $tenantId] = $resolver->runFor((int) $tenantId, fn (): array => Company::query()
+                ->whereKey($group->pluck('id')->all())
+                ->get()
+                ->mapWithKeys(fn (Company $company): array => [(int) $company->getKey() => (string) $company->portal_path])
+                ->all()) ?? [];
+        }
+
+        return array_map(function (array $candidate) use ($paths, $resolver): array {
+            $path = $paths[$candidate['tenant_id']][$candidate['id']] ?? '';
+
+            $candidate['profile_url'] = $path === ''
+                ? null
+                : TenantMailBranding::for($resolver->tenant($candidate['tenant_id']))->url($path);
+
+            return $candidate;
+        }, $candidates);
     }
 
     /**

@@ -83,7 +83,7 @@ class RequestClassifier
         if ($apiKey === '') {
             // Kein Schluessel ist ein Betriebszustand, kein Absturz: die
             // Anfrage geht ohne Vorschlag in die Inbox.
-            return ClassificationResult::fallback('kein_api_schluessel', $candidates, $request->tenant_id === null ? null : (int) $request->tenant_id);
+            return ClassificationResult::fallback('kein_api_schluessel', $candidates, $this->candidateFinder->tenantIdFor($request));
         }
 
         try {
@@ -94,7 +94,7 @@ class RequestClassifier
                 'exception' => $e->getMessage(),
             ]);
 
-            return ClassificationResult::fallback('api_fehler', $candidates, $request->tenant_id === null ? null : (int) $request->tenant_id);
+            return ClassificationResult::fallback('api_fehler', $candidates, $this->candidateFinder->tenantIdFor($request));
         }
 
         return $this->parse($raw, $request, $candidates, $portals);
@@ -151,13 +151,22 @@ class RequestClassifier
             );
         }
 
-        $tenantHint = $request->tenant_id === null
-            ? 'Das Zielportal ist unbekannt. Waehle es aus der Portalliste, wenn der Text es klar benennt, sonst null.'
-            : 'Das Zielportal steht aus der Empfaengeradresse fest: tenant_id '.$request->tenant_id.'. Uebernimm diesen Wert.';
+        $linkTenantId = $request->tenant_id === null
+            ? $this->candidateFinder->tenantIdFor($request)
+            : null;
+
+        $tenantHint = match (true) {
+            $request->tenant_id !== null => 'Das Zielportal steht aus der Empfaengeradresse fest: tenant_id '.$request->tenant_id.'. Uebernimm diesen Wert.',
+            $linkTenantId !== null => "Das Zielportal steht aus einem Profil-Link im Mailtext fest: tenant_id {$linkTenantId}. Uebernimm diesen Wert.",
+            default => 'Das Zielportal ist unbekannt. Waehle es aus der Portalliste, wenn der Text es klar benennt, sonst null.',
+        };
 
         $candidateHint = $candidates === []
             ? 'Es gibt keine Kandidaten. Setze company_id auf null.'
-            : 'Waehle company_id NUR aus der folgenden Liste. Passt keiner, setze null — erfinde nie eine ID.';
+            : 'Waehle company_id NUR aus der folgenden Liste. Passt keiner, setze null — erfinde nie eine ID. '
+                .'Der Treffer "profil-link" heisst: die Mail verlinkt genau dieses Profil. Das ist der staerkste Hinweis, '
+                .'solange der Text nicht erkennbar von einem anderen Betrieb handelt. "profil-link (nur Nummer)" ist schwaecher: '
+                .'die Nummer im Link passt, der Name darin nicht.';
 
         $fields = implode(', ', self::DIFF_FIELDS);
 
@@ -261,7 +270,9 @@ class RequestClassifier
     public function parse(string $raw, ProfileRequest $request, array $candidates, array $portals): ClassificationResult
     {
         $json = $this->decode($raw);
-        $requestTenantId = $request->tenant_id === null ? null : (int) $request->tenant_id;
+        // Portal aus der Empfaengeradresse, sonst aus dem Profil-Link der
+        // Mail (#5). In diesem Portal wurden auch die Kandidaten gesucht.
+        $requestTenantId = $this->candidateFinder->tenantIdFor($request);
 
         if ($json === null) {
             return ClassificationResult::fallback('antwort_kein_json', $candidates, $requestTenantId);
@@ -269,8 +280,9 @@ class RequestClassifier
 
         $type = RequestType::tryFrom(Str::lower(trim((string) ($json['type'] ?? '')))) ?? RequestType::OTHER;
 
-        // Steht das Portal aus den Kopfzeilen fest, bleibt es dabei — eine
-        // Empfaengeradresse ist harte Information, die KI nur eine Vermutung.
+        // Steht das Portal aus den Kopfzeilen oder einem Profil-Link fest,
+        // bleibt es dabei — beides ist harte Information, die KI nur eine
+        // Vermutung.
         $tenantId = $requestTenantId;
 
         if ($tenantId === null) {
