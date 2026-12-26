@@ -794,13 +794,19 @@ class ViewProfileRequest extends ViewRecord
      */
     private function liveUrl(?Company $company): ?string
     {
-        if ($company === null || $company->trashed()) {
+        if ($company === null) {
             return null;
         }
 
         $request = $this->profileRequest();
 
-        $pfad = $request->runInTenantContext(fn (): string => (string) $company->portal_path);
+        // Auch `trashed()` gehört in den Portal-Kontext: bei einem gelöschten
+        // Betrieb wandelt Eloquent `deleted_at` in ein Datum und fragt dafür
+        // die Verbindung `tenant` nach ihrem Datumsformat. Im Central-Kontext
+        // gibt es diese Verbindung nicht — die Seite endete im 500er.
+        $pfad = $request->runInTenantContext(
+            fn (): string => $company->trashed() ? '' : (string) $company->portal_path,
+        );
 
         if (! is_string($pfad) || $pfad === '') {
             return null;
